@@ -11,6 +11,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import mongoose from 'mongoose';
 import { AppError } from '../utils/AppError';
+import { Sentry } from '../instrument';
 
 type Reply = { status: number; code: string; message: string };
 
@@ -64,9 +65,17 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
   const reply = toReply(err);
 
-  // For a 500, attach the real error so the request's log line carries the
-  // stack trace. The client only gets the generic message and the request ID.
-  if (reply.status >= 500) res.err = err instanceof Error ? err : new Error(String(err));
+  // A 500 is our bug, so: attach the real error to the request's log line
+  // (with its stack trace) and report it to Sentry, tagged with the request
+  // ID so the Sentry issue and the log line can be matched up.
+  // 4xx answers are the caller's mistake, not ours, so they are not reported.
+  // The client only ever gets the generic message and the request ID.
+  if (reply.status >= 500) {
+    res.err = err instanceof Error ? err : new Error(String(err));
+    Sentry.captureException(err, {
+      tags: { requestId: String(req.id), route: `${req.method} ${req.route?.path ?? req.path}` },
+    });
+  }
 
   res.status(reply.status).json({
     message: reply.message,

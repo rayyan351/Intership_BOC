@@ -1,6 +1,6 @@
 // The error handler and request IDs, tested on a tiny app with routes that
 // fail on purpose, plus a few checks on the real app.
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -8,6 +8,11 @@ import { createApp } from '../app';
 import { requestLogger } from '../middleware/requestLogger';
 import { errorHandler, notFound } from '../middleware/errorHandler';
 import { AppError } from '../utils/AppError';
+import { Sentry } from '../instrument';
+
+// Replace the real Sentry with a fake, so tests never send anything and can
+// check what would have been reported.
+vi.mock('../instrument', () => ({ Sentry: { captureException: vi.fn() } }));
 
 function appThatThrows(err: unknown) {
   const app = express();
@@ -64,6 +69,24 @@ describe('error responses', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('INVALID_JSON');
+  });
+});
+
+describe('reporting to Sentry', () => {
+  beforeEach(() => vi.mocked(Sentry.captureException).mockClear());
+
+  it('reports a 500 with its request ID', async () => {
+    const res = await request(appThatThrows(new Error('database timeout'))).get('/boom');
+
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+    const [, context] = vi.mocked(Sentry.captureException).mock.calls[0];
+    expect(context).toMatchObject({ tags: { requestId: res.body.requestId } });
+  });
+
+  it('does not report a 4xx, which is the caller\'s mistake', async () => {
+    await request(appThatThrows(new AppError(404, 'NOT_FOUND', 'Order not found'))).get('/boom');
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 });
 
