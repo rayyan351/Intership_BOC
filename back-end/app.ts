@@ -7,6 +7,12 @@ import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 
+import { requestLogger } from './middleware/requestLogger';
+import { notFound, errorHandler } from './middleware/errorHandler';
+import { AppError } from './utils/AppError';
+import { logger } from './utils/logger';
+import healthRoutes from './routes/healthRoutes';
+
 import authRoutes from './routes/authRoutes';
 import productRoutes from './routes/productRoutes';
 import categoryRoutes from './routes/categoryRoutes';
@@ -47,6 +53,9 @@ export function createApp() {
   const app = express();
   const origins = allowedOrigins();
 
+  // First, so every later log line and error carries the request ID.
+  app.use(requestLogger);
+
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -58,8 +67,8 @@ export function createApp() {
           return callback(null, true);
         }
 
-        console.warn(`CORS blocked origin: ${origin}`);
-        return callback(new Error('Not allowed by CORS'));
+        logger.warn({ origin }, 'CORS blocked origin');
+        return callback(new AppError(403, 'CORS_BLOCKED', 'This website is not allowed to call the API.'));
       },
       credentials: true,
     })
@@ -80,6 +89,8 @@ export function createApp() {
       immutable: true,
     })
   );
+
+  app.use('/health', healthRoutes);
 
   // API routes
   app.use('/api/auth', authRoutes);
@@ -105,6 +116,10 @@ export function createApp() {
   app.get('/', (_req, res) => {
     res.send('Burger O Clock API is running...');
   });
+
+  // These two must stay last: nothing matched, then anything that failed.
+  app.use(notFound);
+  app.use(errorHandler);
 
   return app;
 }
