@@ -1,5 +1,5 @@
 // A real route against a real (in-memory) database: the first of many.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../app';
 import mongoose from 'mongoose';
@@ -29,6 +29,20 @@ describe('GET /api/categories', () => {
     const res = await request(app).get('/api/categories');
 
     expect(res.body.map((c: { id: string }) => c.id)).toEqual(['wraps', 'burgers']);
+  });
+
+  it('answers a database failure with a generic 500 that leaks nothing', async () => {
+    // Make the next Category.find() fail, as if MongoDB had gone down.
+    const spy = vi.spyOn(Category, 'find').mockImplementationOnce(
+      () => ({ sort: () => Promise.reject(new Error('connection to cluster0-shard-00 lost')) }) as never
+    );
+
+    const res = await request(app).get('/api/categories');
+    spy.mockRestore();
+
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe('INTERNAL');
+    expect(JSON.stringify(res.body)).not.toContain('cluster0');
   });
 });
 

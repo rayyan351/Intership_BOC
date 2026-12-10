@@ -10,13 +10,15 @@
     "test": "vitest run",
     "data:import": "node seeder.js",
     "data:destroy": "node seeder.js -d",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sentry:test": "tsx scripts/sentry-test.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@sentry/node": "^11.26.0",
     "axios": "^1.19.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.7.5",
