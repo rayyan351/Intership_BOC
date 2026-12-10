@@ -27,7 +27,7 @@ The ordering website and admin system for Burger O'Clock, a multi-branch burger 
 | | |
 | --- | --- |
 | Front end | Next.js (App Router), React 19, Redux Toolkit with RTK Query, Ant Design, Tailwind CSS |
-| Back end | Node.js, Express 5, Mongoose |
+| Back end | Node.js, Express 5, Mongoose, TypeScript (new modules; older ones move over one at a time) |
 | Database | MongoDB Atlas |
 | Hosting | Vercel (front end), Render (back end) |
 
@@ -49,7 +49,10 @@ front-end/                 Next.js app
   src/services/            RTK Query API slices
 back-end/                  Express API
   routes/ controllers/     one pair per resource
-  middleware/              auth, permissions, branch scope, uploads
+  app.ts                   builds the Express app (middleware and routes)
+  main.ts                  connects to MongoDB, starts the server, shuts down cleanly
+  middleware/              auth, permissions, branch scope, uploads, logging, errors
+  tests/                   Vitest + Supertest, against an in-memory MongoDB
   services/                inventoryDepletionService.js (recipe-based stock deduction)
   utils/                   branchRoutingEngine.js, revalidate.js
   scripts/reset-password.js
@@ -64,7 +67,9 @@ You'll need Node.js 20+ and a MongoDB database. MongoDB Atlas works; transaction
 cd back-end
 cp .env.example .env    # fill in MONGO_URI, JWT_SECRET, FRONTEND_URL, REVALIDATION_SECRET
 npm install
-npm run dev             # http://localhost:5000
+npm run dev             # http://localhost:5000, health check at /health
+npm test                # runs the tests (no database setup needed)
+npm run typecheck       # TypeScript checks
 
 # Storefront and admin
 cd front-end
@@ -72,6 +77,8 @@ cp .env.example .env.local
 npm install
 npm run dev             # http://localhost:3000, admin at /admin/login
 ```
+
+Every push and pull request runs these checks on GitHub Actions (`.github/workflows/ci.yml`).
 
 Locked out of the admin? `node scripts/reset-password.js` in `back-end` lists the admin accounts and sets a new password.
 

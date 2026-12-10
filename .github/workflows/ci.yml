@@ -1,0 +1,69 @@
+# Runs on every push and pull request. A red cross on a PR means
+# something broke: do not merge until it is green.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the older, now pointless run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  back-end:
+    name: Back end (types + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back-end
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: back-end/package-lock.json
+
+      # The in-memory MongoDB used by the tests is a ~90 MB download.
+      # Keep it between runs so it is fetched once, not on every push.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('back-end/package-lock.json') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+
+      # npm ci installs exactly what package-lock.json says, and fails if the
+      # lock file is out of date, which is what a clean deploy does too.
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  front-end:
+    name: Front end (lint, report only)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front-end
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front-end/package-lock.json
+
+      - run: npm ci
+
+      # The front end has existing lint errors (mostly setState inside
+      # useEffect). This step reports them without failing the run; it
+      # becomes a required check once they are fixed.
+      - run: npm run lint
+        continue-on-error: true
