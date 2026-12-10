@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "tsx watch server.js",
+    "dev": "tsx watch main.ts",
     "typecheck": "tsc",
     "test": "echo \"no tests yet\"",
     "data:import": "node seeder.js",
