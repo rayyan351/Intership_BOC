@@ -1,0 +1,22 @@
+{
+  // We move to TypeScript one module at a time.
+  // allowJs lets .ts files import the existing .js files, and checkJs: false
+  // means the old .js files are not type-checked until we convert them.
+  // New .ts files get the full strict checks.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "**/*.mts", "**/*.js"],
+  "exclude": ["node_modules", "coverage"]
+}
